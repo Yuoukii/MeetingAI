@@ -1,14 +1,16 @@
 
 import logging
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from openai import APIError, APITimeoutError, RateLimitError
-from dotenv import load_dotenv
+
 from app.schemas import AnalyzeRequest, AnalyzeResponse
 from app.services.ai_service import AIService
 
+
 load_dotenv()
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -47,32 +49,11 @@ async def analyze_meeting(request: AnalyzeRequest):
             tasks=result.tasks,
         )
 
-    except RateLimitError:
-        logger.warning("OpenAI API rate limit exceeded")
-        raise HTTPException(
-            status_code=429,
-            detail="Сервис временно перегружен. Попробуйте позже.",
-        )
-
-    except APITimeoutError:
-        logger.warning("OpenAI API timeout")
-        raise HTTPException(
-            status_code=504,
-            detail="Превышено время ожидания ответа AI.",
-        )
-
-    except APIError:
-        logger.exception("OpenAI API error")
-        raise HTTPException(
-            status_code=502,
-            detail="Не удалось получить ответ от AI. Попробуйте позже.",
-        )
-
     except RuntimeError:
-        logger.exception("AI configuration or response error")
+        logger.exception("Gemini AI service error")
         raise HTTPException(
             status_code=503,
-            detail="AI-сервис временно недоступен.",
+            detail="AI-сервис временно недоступен. Попробуйте позже.",
         )
 
     except Exception:
