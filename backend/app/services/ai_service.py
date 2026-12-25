@@ -229,7 +229,7 @@ class AIService:
             ) as client:
                 response = await post_with_retry(
                     client=client,
-                    url=url,
+                    url=self.url,
                     headers=headers,
                     payload=payload,
                 )
