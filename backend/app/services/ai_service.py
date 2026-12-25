@@ -240,8 +240,16 @@ class AIService:
             if not content:
                 raise RuntimeError("Gemini вернул пустой ответ")
 
+            
             result = json.loads(content)
+
+            # Нормализация названий полей задач
+            for task in result.get("tasks", []):
+                if "description" not in task and "task" in task:
+                    task["description"] = task.pop("task")
+
             return MeetingAnalysis.model_validate(result)
+
 
         except (json.JSONDecodeError, ValueError, KeyError) as exc:
             logger.exception("Invalid Gemini response")
