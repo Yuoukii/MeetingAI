@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import asyncio
 
 import httpx
 from pydantic import BaseModel, Field
@@ -10,6 +11,32 @@ from app.schemas import TaskItem
 
 
 logger = logging.getLogger(__name__)
+
+async def post_with_retry(
+    client,
+    url,
+    headers,
+    payload,
+    attempts=3,
+):
+    for attempt in range(attempts):
+        response = await client.post(
+            url,
+            headers=headers,
+            json=payload,
+        )
+
+        if response.status_code not in (429, 500, 502, 503, 504):
+            response.raise_for_status()
+            return response
+
+        if attempt == attempts - 1:
+            response.raise_for_status()
+
+        delay = 2 ** attempt
+        await asyncio.sleep(delay)
+
+    raise RuntimeError("Gemini API request failed")
 
 
 class MeetingAnalysis(BaseModel):
@@ -200,12 +227,12 @@ class AIService:
                 timeout=120.0,
                 trust_env=False,
             ) as client:
-                response = await client.post(
-                    self.url,
+                response = await post_with_retry(
+                    client=client,
+                    url=url,
                     headers=headers,
-                    json=payload,
+                    payload=payload,
                 )
-                response.raise_for_status()
 
         except httpx.TimeoutException as exc:
             logger.exception("Gemini API timeout")
@@ -256,3 +283,4 @@ class AIService:
             raise RuntimeError(
                 "Не удалось обработать ответ Gemini"
             ) from exc
+
